@@ -11,9 +11,9 @@ tools:
     type: npm
     package: "@openai/codex"
 
-  - name: claude-code
+  - name: dsh
     type: npm
-    package: "@anthropic-ai/claude-code"
+    package: "@deepseek-ai/dsh"
 
   - name: cc-switch
     type: binary

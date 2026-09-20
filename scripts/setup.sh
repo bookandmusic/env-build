@@ -8,9 +8,6 @@ set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# 镜像变体标识
-export IMAGE_VARIANT="${IMAGE_VARIANT:-ubuntu-dev}"
-
 # ============================================================
 # 公共函数（子脚本通过 source 继承）
 # ============================================================
@@ -117,20 +114,17 @@ PROXY_EOF
 # ============================================================
 
 main() {
-    log "env-build setup starting (IMAGE_VARIANT=${IMAGE_VARIANT})"
+    log "env-build setup starting"
 
     if [ "$(id -u)" -eq 0 ]; then
-        # Root 阶段：系统级配置
+        # Root 阶段：系统级安装
         configure_proxy
-        source "${SCRIPT_DIR}/01-system-deps.sh"
-        source "${SCRIPT_DIR}/02-user-setup.sh"
-        source "${SCRIPT_DIR}/05-docker-cli.sh"
-        source "${SCRIPT_DIR}/06-extra-tools.sh"
-        source "${SCRIPT_DIR}/07-services.sh"
+        source "${SCRIPT_DIR}/root-stage.sh"
+        run_root_stage
     else
-        # User 阶段：用户级环境
-        source "${SCRIPT_DIR}/03-shell-env.sh"
-        source "${SCRIPT_DIR}/04-toolchain.sh"
+        # User 阶段：用户态配置
+        source "${SCRIPT_DIR}/user-stage.sh"
+        run_user_stage
     fi
 
     log "env-build setup completed successfully"
