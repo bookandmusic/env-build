@@ -235,7 +235,7 @@ runtime_checks() {
             else
                 fail "项目 mise.toml 按需安装失败（网络？可 SKIP_INSTALL_TEST=1 跳过）"
             fi
-            if docker exec -u ubuntu -w /home/ubuntu bash -lc 'node --version' &>/dev/null; then
+            if docker exec -u ubuntu -w /home/ubuntu "$install_cid" bash -lc 'node --version' &>/dev/null; then
                 pass "安装后 node 在登录 shell 可用"
             else
                 fail "安装后 node 不可用"
@@ -245,7 +245,7 @@ runtime_checks() {
             # 同一挂载、新容器：不重新安装也应可用（home 持久化）
             install_cid=$(docker run -d --rm -v "$proj_dir:/home/ubuntu" "$IMAGE" sleep infinity) || install_cid=""
             if [ -n "$install_cid" ] \
-                && docker exec -u ubuntu -w /home/ubuntu bash -lc 'node --version' &>/dev/null; then
+                && docker exec -u ubuntu -w /home/ubuntu "$install_cid" bash -lc 'node --version' &>/dev/null; then
                 pass "重启容器后运行时仍在（home 持久化）"
             else
                 fail "重启容器后运行时丢失"
