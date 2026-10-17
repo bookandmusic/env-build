@@ -23,6 +23,7 @@ jobs:
     permissions:
       packages: write
       contents: read
+      checks: write
 
     steps:
       - name: 检出代码

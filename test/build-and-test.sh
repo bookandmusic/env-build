@@ -1,9 +1,13 @@
 #!/bin/bash
 set -eo pipefail
+set -E
 # ============================================================
 # 镜像验证：静态检查 + 运行时断言
 # 任一断言失败即返回非 0（旧版用 `&& echo ✓ || echo ✗` 永远 exit 0）
 # ============================================================
+
+# CI 中任何未捕获的中断也写成注解，否则只能看到 "exit code 1"
+trap 'rc=$?; if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::error title=测试脚本中断::line $LINENO exit $rc"; if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- ✗ 脚本中断：line $LINENO exit $rc" >> "$GITHUB_STEP_SUMMARY"; fi; fi' ERR
 
 IMAGE="${1:-env-build:test}"
 FAILED=0
@@ -12,9 +16,12 @@ PASSED=0
 pass() { echo "  ✓ $*"; PASSED=$((PASSED + 1)); }
 fail() {
     echo "  ✗ $*" >&2
-    # CI 里把失败项写成 annotation：无需登录也能从 API 看到具体断言
+    # CI 里把失败项写成 annotation / summary：无需登录也能看到具体断言
     if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
         echo "::error title=断言失败::$*"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            echo "- ✗ $*" >> "$GITHUB_STEP_SUMMARY"
+        fi
     fi
     FAILED=$((FAILED + 1))
 }
@@ -261,6 +268,14 @@ fi
 
 echo
 echo "结果：通过 $PASSED 项，失败 $FAILED 项"
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+        echo "## 断言结果"
+        echo "- 通过：$PASSED"
+        echo "- 失败：$FAILED"
+    } >> "$GITHUB_STEP_SUMMARY"
+fi
 
 if [ "$FAILED" -gt 0 ]; then
     exit 1
