@@ -7,3 +7,10 @@
 *.tar
 *.gz
 *.part*
+
+# 个人层：凭据与本机专属配置，永不入库
+.zshrc.local
+*.local.toml
+
+# 编辑器产物
+.zcodeignore

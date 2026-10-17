@@ -1,45 +1,62 @@
-name: Build and Push Docker Image
+name: Build and Test
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Docker image tag (leave empty for date format)'
+        description: '镜像 tag（留空则用日期）'
         required: false
         default: ''
   push:
-    tags:
-      - 'v*'
+    branches: [develop, main]
+    tags: ['v*']
+  pull_request:
+    branches: [develop, main]
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
     permissions:
       packages: write
       contents: read
 
     steps:
-      - name: Checkout repository
+      - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: Log in to GHCR
+      - name: 静态检查
+        run: SKIP_RUNTIME=1 ./test/build-and-test.sh
+
+      - name: 设置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 构建镜像（仅 amd64，本地加载用于测试）
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          tags: env-build:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 运行时断言
+        run: ./test/build-and-test.sh env-build:test
+
+      - name: 登录 GHCR
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Determine image tag
+      - name: 计算镜像 tag
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         id: meta
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag }}" ]; then
@@ -47,18 +64,18 @@ jobs:
           elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/v}"
           else
-            TAG="$(date +'%Y%m%d')"
+            TAG="$(date +'%Y%m%d')-${GITHUB_SHA::7}"
           fi
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push
+      - name: 推送镜像
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max

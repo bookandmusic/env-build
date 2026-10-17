@@ -1,0 +1,9 @@
+# 基础工具
+curl wget sudo git vim unzip zip tar gnupg
+ca-certificates zsh jq ncat procps
+openssh-client openssh-server
+iproute2 iputils-ping dnsutils
+htop tmux lsof file
+
+# 原生模块编译（node-gyp 等；Tauri/Android 产物不在本地构建）
+build-essential pkg-config libssl-dev

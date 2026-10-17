@@ -2,8 +2,6 @@
 .github
 .gitignore
 .dockerignore
-CLAUDE.md
-README.md
 *.md
 *.tar
 *.gz

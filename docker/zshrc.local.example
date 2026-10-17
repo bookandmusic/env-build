@@ -1,0 +1,22 @@
+# 个人层示例：复制为 ~/.zshrc.local 后按需填写。
+# 该文件不进入仓库、不进入镜像，仅存在于宿主机挂载的 $HOME 中。
+
+# ---------- 代理 ----------
+# SSH 会话不继承 docker run -e 的环境变量；长期使用的代理写在这里（本文件不进入仓库）。
+# 大小写各写一份：git/curl 等工具对变量名要求不同。
+# export HTTP_PROXY="http://<user>:<password>@<host>:<port>"
+# export HTTPS_PROXY="$HTTP_PROXY"
+# export ALL_PROXY="$HTTP_PROXY"
+# export NO_PROXY="localhost,127.0.0.1,.internal"
+# export http_proxy="$HTTP_PROXY"
+# export https_proxy="$HTTPS_PROXY"
+# export all_proxy="$ALL_PROXY"
+# export no_proxy="$NO_PROXY"
+
+# ---------- 镜像源（默认官方源，按需在本机开启） ----------
+# export COREPACK_NPM_REGISTRY="https://registry.npmmirror.com"
+# export npm_config_registry="https://registry.npmmirror.com"
+
+# ---------- 别名 ----------
+# alias up-cx="npm install -g @openai/codex@latest"
+# alias up-dsh="npm install -g @deepseek-ai/dsh@latest"
