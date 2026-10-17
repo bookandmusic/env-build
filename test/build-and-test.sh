@@ -10,7 +10,14 @@ FAILED=0
 PASSED=0
 
 pass() { echo "  ✓ $*"; PASSED=$((PASSED + 1)); }
-fail() { echo "  ✗ $*" >&2; FAILED=$((FAILED + 1)); }
+fail() {
+    echo "  ✗ $*" >&2
+    # CI 里把失败项写成 annotation：无需登录也能从 API 看到具体断言
+    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+        echo "::error title=断言失败::$*"
+    fi
+    FAILED=$((FAILED + 1))
+}
 
 # ---------- 静态检查 ----------
 static_checks() {
