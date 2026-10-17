@@ -5,5 +5,8 @@ openssh-client openssh-server
 iproute2 iputils-ping dnsutils
 htop tmux lsof file
 
+# GitHub CLI（gh auth login 后使用；不在镜像里存凭据）
+gh
+
 # 原生模块编译（node-gyp 等；Tauri/Android 产物不在本地构建）
 build-essential pkg-config libssl-dev

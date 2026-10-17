@@ -82,6 +82,7 @@ runtime_checks() {
     check "个人层示例存在"         test -f /etc/skel/zshrc.local.example
     check "zsh 已安装"             test -x /usr/bin/zsh
     check "运行期脚本已装入镜像"   test -x /usr/local/sbin/doctor.sh
+    check "GitHub CLI 可用"        gh --version
     check "环境 profile 固化"      test -f /etc/profile.d/env-build.sh
     check "登录 shell 的 shims PATH" bash -lc \
         'case ":$PATH:" in *":$HOME/.local/share/mise/shims:"*) exit 0;; *) exit 1;; esac'

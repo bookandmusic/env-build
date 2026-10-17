@@ -12,7 +12,7 @@
 |------|------|
 | 工具链管理 | mise（唯一语言链真源；运行时由项目声明，装进 `$HOME/.local/share/mise`） |
 | Shell | Zsh + Oh My Zsh + Starship |
-| 基础工具 | curl、wget、git、vim、jq、unzip、tmux、htop、lsof、ncat、dnsutils、file |
+| 基础工具 | curl、wget、git、gh、vim、jq、unzip、tmux、htop、lsof、ncat、dnsutils、file |
 | 编译依赖 | build-essential、pkg-config、libssl-dev（node-gyp / 原生 npm 模块） |
 | 服务 | sshd（端口 22，容器主进程） |
 
