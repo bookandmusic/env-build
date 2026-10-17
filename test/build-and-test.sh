@@ -178,7 +178,8 @@ runtime_checks() {
     else
         fail "挂载测试容器启动失败"
     fi
-    rm -rf "$mount_dir"
+    # 容器内 chown 过的文件属主可能是 1000，宿主 runner 未必能删；清理失败不影响断言
+    rm -rf "$mount_dir" 2>/dev/null || true
 
     # 自定义用户：SSH_USER/SSH_PASSWORD + 挂载家目录
     local custom_dir custom_cid
@@ -216,7 +217,7 @@ runtime_checks() {
     else
         fail "自定义用户测试容器启动失败"
     fi
-    rm -rf "$custom_dir"
+    rm -rf "$custom_dir" 2>/dev/null || true
 
     # 按需安装：项目 mise.toml → mise install → 重启容器后仍在（挂载 home 持久化）
     if [ "${SKIP_INSTALL_TEST:-0}" != "1" ]; then
@@ -253,7 +254,7 @@ runtime_checks() {
         else
             fail "按需安装测试容器启动失败"
         fi
-        rm -rf "$proj_dir"
+        rm -rf "$proj_dir" 2>/dev/null || true
     fi
 
     docker rm -f "$cid" &>/dev/null || true
