@@ -65,6 +65,8 @@ node = "22"
 python = "3.13"
 ```
 
+版本层级只有两层，**不要新增镜像级基线**：项目 `mise.toml` > 个人全局 `~/.config/mise/config.toml`。`/etc/mise/config.toml` 必须不存在（测试有反向断言）；`doctor.sh` 若发现它只报警告，不阻断。
+
 家目录下的项目已被 `MISE_TRUSTED_CONFIG_PATHS=$HOME` 覆盖，无需手动 `mise trust`；家目录之外的项目需要先 `mise trust`。不同项目版本共存，互不覆盖。
 
 ### 运行期用户

@@ -16,8 +16,13 @@ echo "== 系统层 =="
 [ -x /usr/local/bin/mise ] && ok "mise：$(/usr/local/bin/mise --version 2>/dev/null || echo '版本未知')" \
     || bad "mise 缺失（应为 /usr/local/bin/mise）"
 
-[ -f /etc/mise/config.toml ] && ok "mise 系统配置：/etc/mise/config.toml" \
-    || bad "mise 系统配置缺失"
+# 镜像不提供全局版本基线：版本由项目 mise.toml 声明。
+# 若存在 /etc/mise/config.toml，说明有人手工加了系统层，只提示不阻断。
+if [ -f /etc/mise/config.toml ]; then
+    warn "检测到 /etc/mise/config.toml（镜像不应预置全局版本；确认是否手工添加）"
+else
+    ok "无镜像级版本基线（版本由项目 mise.toml 声明）"
+fi
 
 [ -d /opt/oh-my-zsh ] && ok "Oh My Zsh：/opt/oh-my-zsh" || bad "Oh My Zsh 缺失"
 
@@ -49,6 +54,11 @@ if [ -d "$mise_dir/installs" ]; then
     ok "mise 数据目录：$mise_dir（$local_count 个运行时）"
 else
     warn "尚未安装运行时：$mise_dir 不存在（进入项目后 mise install）"
+fi
+
+# 版本来源优先级：项目 mise.toml > 个人全局 ~/.config/mise/config.toml
+if [ -f "$HOME/.config/mise/config.toml" ]; then
+    ok "个人全局声明：$HOME/.config/mise/config.toml（项目 mise.toml 优先）"
 fi
 
 for tool in node python go uv; do

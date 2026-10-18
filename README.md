@@ -83,7 +83,14 @@ ssh -p 2222 "$SSH_USER"@localhost
 
 ## 版本管理
 
-版本由项目 `mise.toml` 声明，不再有镜像级基线：
+版本声明只有两层，**没有镜像级基线**：
+
+| 层级 | 位置 | 作用 |
+|------|------|------|
+| 项目 | `<项目>/mise.toml` | 该项目的版本，优先级最高（推荐） |
+| 个人全局 | `~/.config/mise/config.toml` | 你自己的默认版本，随挂载的 home 持久 |
+
+项目级示例：
 
 ```toml
 [tools]
@@ -96,6 +103,7 @@ go = "1.25"
 mise install   # 首次进入项目时执行；之后 shims 直接可用
 ```
 
+- 镜像里**不存在** `/etc/mise/config.toml`；`doctor.sh` 会确认这一点。若你手工加了，它只报警告、不阻断。
 - `profile.d` 已把 `$HOME` 加入 `MISE_TRUSTED_CONFIG_PATHS`，家目录下的项目无需手动 `mise trust`；家目录之外的项目需要先 `mise trust`。
 - `mise install` 需要网络；`~/.cache/mise` 会缓存下载包，重装同版本可加速。
 - Rust/Java 同理：在项目 `mise.toml` 里加 `rust = "stable"` 或 `java = "temurin-17"`，镜像不预装。

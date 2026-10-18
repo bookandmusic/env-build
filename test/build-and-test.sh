@@ -101,6 +101,21 @@ runtime_checks() {
     check "登录 shell 的 shims PATH" bash -lc \
         'case ":$PATH:" in *":$HOME/.local/share/mise/shims:"*) exit 0;; *) exit 1;; esac'
 
+    # 反向断言：镜像不提供全局版本基线（版本由项目 mise.toml 声明）
+    if docker exec "$cid" test -f /etc/mise/config.toml &>/dev/null; then
+        fail "镜像不应预置 /etc/mise/config.toml"
+    else
+        pass "无镜像级版本基线"
+    fi
+
+    # doctor.sh 必须能真实跑通（之前只断言文件存在，导致误报漏过 CI）
+    # 用 ubuntu 用户跑：这才是用户真实看到的自检环境
+    if docker exec -u ubuntu "$cid" /usr/local/sbin/doctor.sh &>/dev/null; then
+        pass "doctor.sh 自检通过（exit 0）"
+    else
+        fail "doctor.sh 自检失败（exit 非 0）"
+    fi
+
     # 反向断言：镜像不预装任何语言运行时（由项目 mise.toml 声明后安装）
     if docker exec "$cid" bash -c 'command -v node || command -v go || command -v uv' &>/dev/null; then
         fail "镜像不应预装语言运行时"
