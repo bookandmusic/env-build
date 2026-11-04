@@ -3,6 +3,7 @@
 # 个人定制请写入 ~/.zshrc.local（不随仓库分发，也不被镜像覆盖）。
 
 export ZSH="/opt/oh-my-zsh"
+ZSH_THEME="robbyrussell"
 plugins=(git sudo z zsh-autosuggestions zsh-syntax-highlighting zsh-completions python golang starship)
 
 # starship 基线配置在系统层，避免被挂载的 $HOME 遮蔽。
@@ -11,12 +12,7 @@ export STARSHIP_CONFIG=/etc/starship/starship.toml
 
 source $ZSH/oh-my-zsh.sh
 
-# mise 激活（数据目录默认 $HOME/.local/share/mise，随挂载的 home 持久）
-if command -v mise &>/dev/null; then
-    eval "$(mise activate zsh)"
-fi
-
-# 用户级可执行目录
+# 用户级可执行目录：npm 全局包（NPM_CONFIG_PREFIX）、go install 的产物都落这里
 export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"
 
 # 个人层：凭据、代理、别名等本机专属内容放这里，不进入仓库

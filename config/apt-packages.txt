@@ -1,0 +1,31 @@
+# 一行多个包名，支持行内注释。
+
+# 基础与网络
+ca-certificates curl wget gnupg iproute2 dnsutils netcat-openbsd
+
+# 版本控制与协作
+git gh
+
+# SSH 与权限
+openssh-server openssh-client sudo
+
+# shell 与本地化
+zsh locales tzdata
+
+# 归档与同步
+tar unzip zip xz-utils zstd p7zip-full rsync
+
+# 文件与查找
+file less tree ripgrep fd-find fzf ncdu bat
+
+# 进程与排障
+procps htop psmisc lsof tmux
+
+# 数据处理
+jq sqlite3
+
+# 编辑器与手册
+vim man-db manpages
+
+# 脚本静态分析
+shellcheck

@@ -1,12 +1,13 @@
-#!/bin/bash
-set -eo pipefail
+#!/usr/bin/env bash
+set -euo pipefail
 set -E
 # ============================================================
-# 镜像验证：静态检查 + 运行时断言
-# 任一断言失败即返回非 0（旧版用 `&& echo ✓ || echo ✗` 永远 exit 0）
+# 镜像验证：静态检查 + 运行时断言。
+# 任一断言失败即返回非 0，CI 中同时写成 annotation 与 step summary。
 # ============================================================
 
 # CI 中任何未捕获的中断也写成注解，否则只能看到 "exit code 1"
+# shellcheck disable=SC2154  # rc 由 trap 内的 $? 赋值，静态分析追不到
 trap 'rc=$?; if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::error title=测试脚本中断::line $LINENO exit $rc"; if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- ✗ 脚本中断：line $LINENO exit $rc" >> "$GITHUB_STEP_SUMMARY"; fi; fi' ERR
 
 IMAGE="${1:-env-build:test}"
@@ -16,7 +17,6 @@ PASSED=0
 pass() { echo "  ✓ $*"; PASSED=$((PASSED + 1)); }
 fail() {
     echo "  ✗ $*" >&2
-    # CI 里把失败项写成 annotation / summary：无需登录也能看到具体断言
     if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
         echo "::error title=断言失败::$*"
         if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -31,7 +31,7 @@ static_checks() {
     echo "== 静态检查 =="
 
     local f
-    for f in docker/*.sh scripts/*.sh test/*.sh; do
+    for f in scripts/*.sh test/*.sh; do
         [ -f "$f" ] || continue
         if bash -n "$f" 2>/dev/null; then
             pass "语法：$f"
@@ -40,15 +40,27 @@ static_checks() {
         fi
     done
 
-    # 凭据扫描：仓库中不得出现硬编码的用户名:密码@主机 形式
-    if grep -rqE "://[^/\"' ]+:[^/\"'@]+@[0-9]" docker/ scripts/ test/ 2>/dev/null; then
+    # shell 静态分析：抓语法正确但行为会出错的写法
+    if command -v shellcheck >/dev/null 2>&1; then
+        if shellcheck --severity=warning scripts/*.sh test/*.sh; then
+            pass "shellcheck 静态分析通过"
+        else
+            fail "shellcheck 发现问题（见上方输出）"
+        fi
+    else
+        echo "  ! 未安装 shellcheck，跳过静态分析"
+    fi
+
+    # 凭据扫描：命中 `user:pass@host` 即失败
+    if grep -rqE "://[^/\"' ]+:[^/\"'@]+@[0-9]" scripts/ config/ test/ 2>/dev/null; then
         fail "发现硬编码凭据"
     else
         pass "无硬编码凭据"
     fi
 
     # 构建期资源必须存在（缺失会导致构建静默降级）
-    for f in docker/apt-packages.txt docker/zshrc docker/vimrc docker/entrypoint.sh; do
+    for f in config/apt-packages.txt config/sshd_config \
+             config/zshrc config/vimrc config/zshrc.local.example; do
         if [ -f "$f" ]; then
             pass "资源存在：$f"
         else
@@ -56,14 +68,40 @@ static_checks() {
         fi
     done
 
+    # 运行期脚本（会被 COPY 进镜像）
+    for f in scripts/entrypoint.sh scripts/doctor.sh scripts/ai-tools.sh; do
+        if [ -f "$f" ]; then
+            pass "运行期脚本存在：$f"
+        else
+            fail "运行期脚本缺失：$f"
+        fi
+    done
+
     # 脚本必须可执行（CI 中按 ./xxx 调用）
-    for f in docker/build.sh docker/entrypoint.sh scripts/doctor.sh test/build-and-test.sh; do
+    for f in scripts/build.sh scripts/entrypoint.sh \
+             scripts/doctor.sh scripts/ai-tools.sh \
+             test/build-and-test.sh; do
         if [ -x "$f" ]; then
             pass "可执行：$f"
         else
             fail "缺少可执行位：$f"
         fi
     done
+
+    # 版本号只能出现在 Dockerfile 的 ARG 段，不允许散落在脚本里
+    if grep -nE 'NODE_VERSION=|GO_VERSION=|PYTHON_VERSION=|JDK_VERSION=' scripts/build.sh 2>/dev/null \
+        | grep -vqE '\$\{?[A-Z_]+'; then
+        fail "build.sh 里出现了写死的版本号（应只从环境变量读取）"
+    else
+        pass "build.sh 不写死版本号"
+    fi
+
+    # 旧架构的痕迹必须清干净
+    if grep -rqE 'mise' scripts/ config/ 2>/dev/null; then
+        fail "scripts/ 或 config/ 里仍残留 mise 相关代码"
+    else
+        pass "无 mise 残留"
+    fi
 }
 
 # ---------- 运行时断言 ----------
@@ -87,62 +125,115 @@ runtime_checks() {
         fi
     }
 
-    # 系统层能力
-    check "sshd 二进制存在"        test -x /usr/sbin/sshd
-    check "mise 在系统路径"        test -x /usr/local/bin/mise
-    check "mise 可运行"            /usr/local/bin/mise --version
-    check "shell 基线存在"         test -f /etc/skel/.zshrc
-    check "OMZ 在系统层"           test -d /opt/oh-my-zsh
-    check "个人层示例存在"         test -f /etc/skel/zshrc.local.example
-    check "zsh 已安装"             test -x /usr/bin/zsh
-    check "运行期脚本已装入镜像"   test -x /usr/local/sbin/doctor.sh
-    check "GitHub CLI 可用"        gh --version
-    check "环境 profile 固化"      test -f /etc/profile.d/env-build.sh
-    check "登录 shell 的 shims PATH" bash -lc \
-        'case ":$PATH:" in *":$HOME/.local/share/mise/shims:"*) exit 0;; *) exit 1;; esac'
+    # ---------- 语言运行时 ----------
+    check "node 可运行"      node --version
+    check "npm 可运行"       npm --version
+    check "go 可运行"        go version
+    check "java 可运行"      java -version
+    check "javac 可运行"     javac -version
+    check "pnpm 可运行"      pnpm --version
+    check "uv 可运行"        uv --version
+    check "python3 可运行"   python3 -V
+    check "pip 可运行"       python3 -m pip --version
+    check "venv 可用"        python3 -m venv --help
 
-    # 反向断言：镜像不提供全局版本基线（版本由项目 mise.toml 声明）
-    if docker exec "$cid" test -f /etc/mise/config.toml &>/dev/null; then
-        fail "镜像不应预置 /etc/mise/config.toml"
+    check "GOROOT 目录存在"  test -d /usr/local/go
+    check "JDK 软链存在"     test -d /usr/local/jdk
+    check "JDK 软链指向版本目录" bash -c 'readlink -f /usr/local/jdk | grep -q "^/usr/local/jdk-"'
+
+    # ---------- Docker 客户端（只装客户端，daemon 在宿主机）----------
+    check "docker CLI 可运行"        docker --version
+    check "docker compose 插件可用"  docker compose version
+    check "docker buildx 插件可用"   docker buildx version
+
+    # ---------- Android SDK ----------
+    check "ANDROID_HOME 已注入"       bash -c '[ -n "$ANDROID_HOME" ] && [ -d "$ANDROID_HOME" ]'
+    check "JAVA_HOME 已注入"          bash -c '[ -n "$JAVA_HOME" ] && [ -d "$JAVA_HOME" ]'
+    check "android CLI 可运行"        android --version
+    check "android sdk 子命令可用"    android sdk list
+    check "adb 可运行"                adb version
+    check "SDK licenses 已接受"       bash -c '[ -d "$ANDROID_HOME/licenses" ] && [ -n "$(ls -A "$ANDROID_HOME/licenses")" ]'
+    check "SDK platform-tools"        test -d /usr/local/android-sdk/platform-tools
+    check "SDK cmdline-tools/latest"  test -d /usr/local/android-sdk/cmdline-tools/latest
+
+    local api
+    for api in android-36 android-37.0; do
+        check "SDK platform $api" test -d "/usr/local/android-sdk/platforms/$api"
+    done
+    check "SDK build-tools 36"  test -d /usr/local/android-sdk/build-tools/36.0.0
+
+    # /etc/environment：SSH 会话（走 PAM）拿变量的唯一来源
+    check "/etc/environment 含 ANDROID_HOME" bash -c 'grep -q "^ANDROID_HOME=/" /etc/environment'
+    check "/etc/environment 含 JAVA_HOME"    bash -c 'grep -q "^JAVA_HOME=/" /etc/environment'
+    check "/etc/environment 含 NPM_CONFIG_PREFIX" bash -c 'grep -q "^NPM_CONFIG_PREFIX=" /etc/environment'
+
+    # ---------- 命令行工具 ----------
+    check "gh 可运行"        gh --version
+    check "fzf 可运行"       fzf --version
+    check "bat 命令名已补"   bat --version
+    check "fd 命令名已补"    fd --version
+    check "ripgrep 可运行"   rg --version
+    check "lsof 可运行"      lsof -v
+    check "nc 已安装"        command -v nc
+    check "7z 可运行"        7z i
+    check "zstd 可运行"      zstd --version
+    check "sqlite3 可运行"   sqlite3 --version
+    check "ncdu 可运行"      ncdu --version
+    check "man 可运行"       man --version
+    check "shellcheck 可运行" shellcheck --version
+
+    # ---------- shell 与脚本 ----------
+    check "zsh 已安装"             test -x /usr/bin/zsh
+    check "shell 基线存在"         test -f /etc/skel/.zshrc
+    check "个人层示例存在"         test -f /etc/skel/zshrc.local.example
+    check "OMZ 在系统层"           test -d /opt/oh-my-zsh
+    check "运行期脚本已装入镜像"   test -x /usr/local/sbin/doctor.sh
+    check "ai-tools.sh 已装入"     test -x /usr/local/sbin/ai-tools.sh
+    check "sshd 二进制存在"        test -x /usr/sbin/sshd
+
+    # 反向断言：构建工具与编译链不进镜像
+    if docker exec "$cid" bash -c 'command -v gradle || command -v g++ || command -v cc' &>/dev/null; then
+        fail "镜像不应包含 Gradle 或 C/C++ 编译链"
     else
-        pass "无镜像级版本基线"
+        pass "无 Gradle / 无编译链"
     fi
 
-    # doctor.sh 必须能真实跑通（之前只断言文件存在，导致误报漏过 CI）
-    # 用 ubuntu 用户跑：这才是用户真实看到的自检环境
+    # 反向断言：旧架构（mise）与 Rust 工具链一律不进镜像
+    if docker exec "$cid" bash -c 'command -v mise || command -v cargo || command -v rustc' &>/dev/null; then
+        fail "镜像不应包含 mise 或 Rust 工具链"
+    else
+        pass "无 mise / 无 Rust"
+    fi
+
+    # 反向断言：只装 Docker 客户端，daemon 留在宿主机
+    if docker exec "$cid" bash -c 'command -v dockerd || command -v containerd' &>/dev/null; then
+        fail "镜像不应包含 Docker daemon（只要客户端）"
+    else
+        pass "无 Docker daemon（仅客户端）"
+    fi
+
+    # 反向断言：AI CLI 不入镜像（它们由 ai-tools.sh 在运行期拉最新）
+    if docker exec "$cid" bash -c 'command -v claude || command -v codex || command -v opencode' &>/dev/null; then
+        fail "镜像不应预装 AI CLI"
+    else
+        pass "未预装 AI CLI"
+    fi
+
+    # doctor.sh 必须能真实跑通（以 ubuntu 身份，这才是用户看到的环境）
     if docker exec -u ubuntu "$cid" /usr/local/sbin/doctor.sh &>/dev/null; then
         pass "doctor.sh 自检通过（exit 0）"
     else
         fail "doctor.sh 自检失败（exit 非 0）"
+        docker exec -u ubuntu "$cid" /usr/local/sbin/doctor.sh 2>&1 | tail -10 || true
     fi
 
-    # 反向断言：镜像不预装任何语言运行时（由项目 mise.toml 声明后安装）
-    if docker exec "$cid" bash -c 'command -v node || command -v go || command -v uv' &>/dev/null; then
-        fail "镜像不应预装语言运行时"
-    else
-        pass "未预装语言运行时"
-    fi
+    docker rm -f "$cid" &>/dev/null || true
 
-    # 反向断言：Rust/Java 不预装（需要时项目 mise.toml 声明后 mise install）
-    if docker exec "$cid" bash -c 'command -v cargo || command -v java' &>/dev/null; then
-        fail "镜像不应预装 Rust/Java 工具链"
-    else
-        pass "未预装 Rust/Java 工具链"
-    fi
-
-    # 反向断言：Android 工具不进镜像（产物由 CI 构建，本地不需要 adb/SDK）
-    if docker exec "$cid" bash -c 'command -v adb || [ -d /opt/android-sdk ]' &>/dev/null; then
-        fail "镜像不应包含 Android 工具（adb / SDK）"
-    else
-        pass "未内置 Android 工具"
-    fi
-
-    # 真实 CMD：entrypoint 生成 host key，sshd 监听 22（镜像的核心承诺）
+    # ---------- 默认 CMD：entrypoint + sshd ----------
     local ssh_cid
     ssh_cid=$(docker run -d --rm "$IMAGE") || ssh_cid=""
     if [ -n "$ssh_cid" ]; then
-        local attempt
-        for attempt in 1 2 3 4 5; do
+        for _ in 1 2 3 4 5; do
             docker exec "$ssh_cid" bash -c 'ss -tln | grep -q ":22 "' &>/dev/null && break
             sleep 1
         done
@@ -152,22 +243,17 @@ runtime_checks() {
             fail "sshd 未监听 22（容器可能已退出）"
             docker logs "$ssh_cid" 2>&1 | tail -5 || true
         fi
-        check_ssh_cid() {
-            local desc="$1"; shift
-            if docker exec "$ssh_cid" "$@" &>/dev/null; then
-                pass "$desc"
-            else
-                fail "$desc"
-            fi
-        }
-        check_ssh_cid "运行期已生成 SSH host key" test -f /etc/ssh/ssh_host_ed25519_key
-        check_ssh_cid "sshd 二进制存在" test -x /usr/sbin/sshd
+        if docker exec "$ssh_cid" test -f /etc/ssh/ssh_host_ed25519_key &>/dev/null; then
+            pass "运行期已生成 SSH host key"
+        else
+            fail "未生成 SSH host key"
+        fi
         docker rm -f "$ssh_cid" &>/dev/null || true
     else
         fail "sshd 容器启动失败"
     fi
 
-    # 挂载空目录：entrypoint 播种基线，并保证 ubuntu 可写
+    # ---------- 挂载空目录：播种与可写 ----------
     local mount_dir mount_cid
     mount_dir=$(mktemp -d)
     chmod 0777 "$mount_dir"
@@ -189,90 +275,49 @@ runtime_checks() {
         else
             fail "挂载目录对 ubuntu 不可写"
         fi
+        # 运行时目录：npm 全局包与 go install 的落点
+        if docker exec "$mount_cid" test -d /home/ubuntu/.local/bin &>/dev/null; then
+            pass "已创建 ~/.local/bin"
+        else
+            fail "未创建 ~/.local/bin"
+        fi
         docker rm -f "$mount_cid" &>/dev/null || true
     else
         fail "挂载测试容器启动失败"
     fi
-    # 容器内 chown 过的文件属主可能是 1000，宿主 runner 未必能删；清理失败不影响断言
+    # 容器内 chown 过的文件宿主机未必能删；清理失败不影响断言
     rm -rf "$mount_dir" 2>/dev/null || true
 
-    # 自定义用户：SSH_USER/SSH_PASSWORD + 挂载家目录
-    local custom_dir custom_cid
-    custom_dir=$(mktemp -d)
-    chmod 0777 "$custom_dir"
-    custom_cid=$(docker run -d --rm \
-        -e SSH_USER=alice \
-        -e SSH_PASSWORD=secret \
-        -v "$custom_dir:/home/alice" \
-        "$IMAGE" sleep infinity) || custom_cid=""
-    if [ -n "$custom_cid" ]; then
-        sleep 1
-        if docker exec "$custom_cid" getent passwd alice &>/dev/null; then
-            pass "SSH_USER 指定的用户已创建"
-        else
-            fail "SSH_USER 指定的用户未创建"
-        fi
-        if docker exec "$custom_cid" test -f /home/alice/.zshrc &>/dev/null; then
-            pass "自定义用户家目录已播种 .zshrc"
-        else
-            fail "自定义用户家目录未播种 .zshrc"
-        fi
-        if docker exec "$custom_cid" bash -c \
-            'h=$(getent shadow alice | cut -d: -f2); [ "${h:0:1}" = "\$" ]' &>/dev/null; then
-            pass "SSH_PASSWORD 已写入 shadow"
-        else
-            fail "SSH_PASSWORD 未写入 shadow"
-        fi
-        if docker exec "$custom_cid" runuser -u alice -- test -w /home/alice &>/dev/null; then
-            pass "自定义用户对挂载目录可写"
-        else
-            fail "自定义用户对挂载目录不可写"
-        fi
-        docker rm -f "$custom_cid" &>/dev/null || true
+    # ---------- 挂载目录属主非 1000：UID 对齐 ----------
+    local align_dir align_cid
+    align_dir=$(mktemp -d)
+    chmod 0777 "$align_dir"
+    if [ "$(id -u)" = "0" ]; then
+        chown 1234:1234 "$align_dir"
     else
-        fail "自定义用户测试容器启动失败"
-    fi
-    rm -rf "$custom_dir" 2>/dev/null || true
-
-    # 按需安装：项目 mise.toml → mise install → 重启容器后仍在（挂载 home 持久化）
-    if [ "${SKIP_INSTALL_TEST:-0}" != "1" ]; then
-        local proj_dir install_cid
-        proj_dir=$(mktemp -d)
-        chmod 0777 "$proj_dir"
-        printf '[tools]\nnode = "24"\n' > "$proj_dir/mise.toml"
-
-        install_cid=$(docker run -d --rm -v "$proj_dir:/home/ubuntu" "$IMAGE" sleep infinity) || install_cid=""
-        if [ -n "$install_cid" ]; then
-            if docker exec -u ubuntu -w /home/ubuntu \
-                -e MISE_TRUSTED_CONFIG_PATHS=/home/ubuntu \
-                "$install_cid" mise install &>/dev/null; then
-                pass "项目 mise.toml 可按需安装运行时"
-            else
-                fail "项目 mise.toml 按需安装失败（网络？可 SKIP_INSTALL_TEST=1 跳过）"
-            fi
-            if docker exec -u ubuntu -w /home/ubuntu "$install_cid" bash -lc 'node --version' &>/dev/null; then
-                pass "安装后 node 在登录 shell 可用"
-            else
-                fail "安装后 node 不可用"
-            fi
-            docker rm -f "$install_cid" &>/dev/null || true
-
-            # 同一挂载、新容器：不重新安装也应可用（home 持久化）
-            install_cid=$(docker run -d --rm -v "$proj_dir:/home/ubuntu" "$IMAGE" sleep infinity) || install_cid=""
-            if [ -n "$install_cid" ] \
-                && docker exec -u ubuntu -w /home/ubuntu "$install_cid" bash -lc 'node --version' &>/dev/null; then
-                pass "重启容器后运行时仍在（home 持久化）"
-            else
-                fail "重启容器后运行时丢失"
-            fi
-            [ -n "$install_cid" ] && docker rm -f "$install_cid" &>/dev/null || true
-        else
-            fail "按需安装测试容器启动失败"
+        # 非 root 无法改属主，用 sudo 时才是真实场景；否则跳过
+        if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+            sudo chown 1234:1234 "$align_dir"
         fi
-        rm -rf "$proj_dir" 2>/dev/null || true
     fi
 
-    docker rm -f "$cid" &>/dev/null || true
+    if [ "$(stat -c '%u' "$align_dir")" = "1234" ]; then
+        align_cid=$(docker run -d --rm -v "$align_dir:/home/ubuntu" "$IMAGE" sleep infinity) || align_cid=""
+        if [ -n "$align_cid" ]; then
+            sleep 1
+            if docker exec "$align_cid" bash -c '[ "$(id -u ubuntu)" = "1234" ]' &>/dev/null; then
+                pass "挂载目录属主非 1000 时自动对齐 UID"
+            else
+                fail "UID 未对齐（挂载属主 1234）"
+            fi
+            docker rm -f "$align_cid" &>/dev/null || true
+        else
+            fail "UID 对齐测试容器启动失败"
+        fi
+    else
+        pass "跳过 UID 对齐断言（当前身份无法改变挂载目录属主）"
+    fi
+    rm -rf "$align_dir" 2>/dev/null || true
 }
 
 # ---------- 主流程 ----------

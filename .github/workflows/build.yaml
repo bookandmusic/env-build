@@ -35,6 +35,8 @@ jobs:
       - name: 设置 Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # 版本号只写在 Dockerfile 顶部的 ARG 段，CI 不重复声明。
+      # 冷构建约 15 分钟（apt + 三语言 + Android SDK），命中 GHA 分层缓存时快得多。
       - name: 构建镜像（仅 amd64，本地加载用于测试）
         uses: docker/build-push-action@v6
         with:
@@ -44,6 +46,9 @@ jobs:
           tags: env-build:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: 镜像体积
+        run: docker image inspect env-build:test --format '{{.Size}}' | awk '{printf "镜像体积：%.0f MB\n", $1/1024/1024}'
 
       - name: 运行时断言
         run: ./test/build-and-test.sh env-build:test
