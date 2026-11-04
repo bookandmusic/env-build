@@ -61,6 +61,7 @@ test/build-and-test.sh  验证脚本（静态检查 + 运行时断言）
 | Go | `/usr/local/go` | `ARG GO_VERSION` | `/usr/local/bin/go`（软链） |
 | Python | `/usr/local/cpython-<版本>-linux-x86_64-gnu/`（uv 拉的 standalone 构建） | `ARG PYTHON_VERSION` | `/usr/local/bin/python3`（软链） |
 | uv | `/usr/local/bin/uv` | `ARG UV_VERSION`（GitHub Release） | 同上 |
+| shellcheck | `/usr/local/bin/shellcheck`（静态二进制） | `ARG SHELLCHECK_VERSION` | 同上 |
 | JDK | `/usr/local/jdk-<版本>`，软链 `/usr/local/jdk` | `ARG JDK_VERSION`（Adoptium） | `/usr/local/bin/java`（软链） |
 | Android SDK | `/usr/local/android-sdk` | 三个 Android ARG | `adb`（软链）、`android`（wrapper） |
 | Docker | `/usr/bin/docker` + cli-plugins（apt 装） | Docker 官方 apt 源最新稳定版 | `docker` |
@@ -145,7 +146,7 @@ main "$@"
 
 - 两条环境变量路径都验证过：`docker exec` 走镜像 `ENV`，`su - ubuntu`（PAM）走 `/etc/environment`
 - 挂载空目录会播种 `.zshrc` / `.vimrc`，属主为 uid 1000
-- 新版 `android sdk install` 会自动接受许可（删掉 `licenses/` 后再装，它自己重建了许可文件），且支持一次传多个包
+- `android sdk install` 会自动接受许可并写入 `licenses/`，且支持一次传多个包
 
 ## 待 CI 确认
 

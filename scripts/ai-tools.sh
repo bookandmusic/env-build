@@ -18,13 +18,14 @@ readonly CURL_OPTS=(--fail --silent --show-error --location --retry 3 --retry-de
 readonly RELEASE_ASSET_SUFFIX="linux-x64.tar.gz"
 
 # 工具 → 分发渠道。新增工具只改这两张表 + ALL_TOOLS。
+# key 必须加引号：裸 key 会被静态分析当作未赋值的变量引用（SC2154）
 readonly -A NPM_PACKAGES=(
-    [claude]="@anthropic-ai/claude-code"
-    [codex]="@openai/codex"
-    [opencode]="opencode-ai"
+    ["claude"]="@anthropic-ai/claude-code"
+    ["codex"]="@openai/codex"
+    ["opencode"]="opencode-ai"
 )
 readonly -A GITHUB_REPOS=(
-    [cc-switch-cli]="SaladDay/cc-switch-cli"
+    ["cc-switch-cli"]="SaladDay/cc-switch-cli"
 )
 readonly ALL_TOOLS=(claude codex opencode cc-switch-cli)
 

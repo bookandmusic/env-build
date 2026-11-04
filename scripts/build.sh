@@ -131,6 +131,23 @@ setup_command_aliases() {
     alias_command fd fdfind
 }
 
+# 用 GitHub Release 的静态二进制：单文件、无运行时依赖；
+# 版本与 CI workflow 的 SHELLCHECK_VERSION 保持一致
+install_shellcheck() {
+    require_env SHELLCHECK_VERSION
+    info "安装 shellcheck $SHELLCHECK_VERSION"
+
+    local tmp dir
+    tmp="$(new_tmp)"
+    fetch_tar "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" "$tmp"
+
+    dir="$tmp/shellcheck-v${SHELLCHECK_VERSION}"
+    [ -x "$dir/shellcheck" ] || die "解压结果不符合预期：$dir/shellcheck"
+    install -m 0755 "$dir/shellcheck" "$BIN_DIR/shellcheck"
+
+    verify shellcheck --version
+}
+
 # 只装客户端三件套：容器内用 docker context 连外部 daemon，daemon 在宿主机
 install_docker_cli() {
     info "安装 Docker CLI / compose / buildx"
@@ -422,6 +439,7 @@ install_shell_baseline() {
 stage_base() {
     install_apt_packages
     setup_command_aliases
+    install_shellcheck
     install_docker_cli
     setup_user
     setup_sshd

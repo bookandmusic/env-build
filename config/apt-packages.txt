@@ -26,6 +26,3 @@ jq sqlite3
 
 # 编辑器与手册
 vim man-db manpages
-
-# 脚本静态分析
-shellcheck

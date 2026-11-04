@@ -15,7 +15,7 @@
 | Android | JDK 25（`/usr/local/jdk`）、SDK（`/usr/local/android-sdk`：cmdline-tools、platform-tools、API 36 / 37、build-tools 36）、`android` CLI |
 | Docker | 客户端三件套：docker CLI、compose 插件、buildx 插件（**不含 daemon**） |
 | Shell | Zsh + Oh My Zsh + Starship |
-| 系统工具 | git、gh、curl、wget、jq、sqlite3、ripgrep、fd、fzf、bat、ncdu、rsync、zstd、7z、lsof、nc、psmisc、tmux、htop、less、vim、man… |
+| 系统工具 | git、gh、curl、wget、jq、sqlite3、ripgrep、fd、fzf、bat、ncdu、rsync、zstd、7z、lsof、nc、psmisc、tmux、htop、less、vim、man、shellcheck… |
 | 服务 | sshd（端口 22，容器主进程） |
 
 构建在 GitHub Actions 上执行，下载源为各组件官方渠道。

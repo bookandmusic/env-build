@@ -16,6 +16,9 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  # 与 Dockerfile 的 SHELLCHECK_VERSION 保持一致：镜像内与 CI 用同一个版本，
+  # 否则会出现「本地过关、CI 被新规则拦住」的假绿灯
+  SHELLCHECK_VERSION: "0.11.0"
 
 jobs:
   build-and-test:
@@ -28,6 +31,12 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
+
+      - name: 安装 shellcheck
+        run: |
+          curl -fsSL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
+            | tar -xJ -C /tmp
+          sudo install -m 0755 "/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/
 
       - name: 静态检查
         run: SKIP_RUNTIME=1 ./test/build-and-test.sh

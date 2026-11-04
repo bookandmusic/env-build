@@ -22,6 +22,9 @@ ARG ANDROID_CMDLINE_TOOLS_BUILD=16111833
 # android CLI 的包名用斜杠分隔（platforms/android-36）
 ARG ANDROID_PLATFORM_VERSIONS="android-36 android-37.0"
 ARG ANDROID_BUILD_TOOLS=36.0.0
+# 与 CI workflow 的 SHELLCHECK_VERSION 保持一致：它同时是镜像内与 CI
+# 静态检查的门槛，版本不同会出现「本地过关、CI 拦下」的假绿灯
+ARG SHELLCHECK_VERSION=0.11.0
 
 # ---------- 系统级环境变量：唯一真源 ----------
 # build.sh 的 base 段把它投影到 /etc/environment（PAM 读取，SSH 会话可见）；
