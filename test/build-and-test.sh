@@ -174,7 +174,8 @@ runtime_checks() {
     check "fd 命令名已补"    fd --version
     check "ripgrep 可运行"   rg --version
     check "lsof 可运行"      lsof -v
-    check "nc 已安装"        command -v nc
+    # nc 是 alternatives 链接，用测试可执行位而非 --version（netcat-openbsd 无版本参数）
+    check "nc 已安装"        bash -c 'command -v nc >/dev/null'
     check "7z 可运行"        7z i
     check "zstd 可运行"      zstd --version
     check "sqlite3 可运行"   sqlite3 --version
@@ -265,10 +266,14 @@ runtime_checks() {
         else
             fail "挂载空目录未播种 .zshrc"
         fi
-        if docker exec "$mount_cid" bash -c '[ "$(stat -c %u /home/ubuntu/.zshrc)" = "1000" ]' &>/dev/null; then
-            pass "播种文件属主为 uid 1000"
+        # entrypoint 把 ubuntu 的 UID 对齐到挂载目录属主，所以播种文件的属主
+        # 应当等于宿主机上该目录的 uid——GitHub runner 的 uid 未必是 1000
+        host_uid="$(stat -c '%u' "$mount_dir")"
+        if docker exec "$mount_cid" bash -c \
+            '[ "$(stat -c %u /home/ubuntu/.zshrc)" = "'"${host_uid}"'" ]' &>/dev/null; then
+            pass "播种文件属主与挂载目录属主一致（uid=${host_uid}）"
         else
-            fail "播种文件属主不是 uid 1000"
+            fail "播种文件属主与挂载目录属主不一致（期望 uid=${host_uid}）"
         fi
         if docker exec "$mount_cid" runuser -u ubuntu -- test -w /home/ubuntu &>/dev/null; then
             pass "挂载目录对 ubuntu 可写"
