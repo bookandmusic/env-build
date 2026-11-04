@@ -144,14 +144,11 @@ main "$@"
 
 ## 已实测确认
 
+- CI 完整构建通过，镜像 **1534 MB**（约 6 分钟：apt + 三语言 + JDK 25 + Android SDK）
+- 运行时断言 84 项全过（静态检查 22 项），含 `docker compose version` / `docker buildx version`——无 daemon 时只读本地版本信息，正常工作
 - 两条环境变量路径都验证过：`docker exec` 走镜像 `ENV`，`su - ubuntu`（PAM）走 `/etc/environment`
-- 挂载空目录会播种 `.zshrc` / `.vimrc`，属主为 uid 1000
+- UID 对齐验证过：GitHub runner 的挂载目录属主是 uid 1001，`ubuntu` 与播种文件属主都跟着变成 1001
 - `android sdk install` 会自动接受许可并写入 `licenses/`，且支持一次传多个包
-
-## 待 CI 确认
-
-- 当前版本的完整构建尚未在 CI 上跑过
-- `test/build-and-test.sh` 的运行时断言需要 CI 首跑验证，尤其是 `docker compose version` / `docker buildx version` 两行——它们只读本地版本信息，要在无 daemon 的容器里确认行为
 
 ## 已知事项
 
