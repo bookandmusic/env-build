@@ -1,7 +1,10 @@
 # 一行多个包名，支持行内注释。
 
 # 基础与网络
-ca-certificates curl wget gnupg iproute2 dnsutils netcat-openbsd
+ca-certificates curl wget gnupg iproute2 dnsutils netcat-openbsd ncat
+
+# 构建入口与运行时库（make 驱动 Makefile 项目；libatomic1 供 pnpm 等 SEA 二进制加载 libatomic.so.1）
+make libatomic1
 
 # 版本控制与协作
 git gh
