@@ -1,0 +1,16 @@
+" amix/vimrc 系统级配置。用户自定义写入 ~/.vimrc.local。
+set runtimepath+=/opt/vim_runtime
+
+source /opt/vim_runtime/vimrcs/basic.vim
+source /opt/vim_runtime/vimrcs/filetypes.vim
+source /opt/vim_runtime/vimrcs/plugins_config.vim
+source /opt/vim_runtime/vimrcs/extended.vim
+
+let s:undodir = expand('~/.cache/vim/undo')
+if !isdirectory(s:undodir)
+  call mkdir(s:undodir, 'p', 0700)
+endif
+
+if filereadable(expand('~/.vimrc.local'))
+  execute 'source ' . fnameescape(expand('~/.vimrc.local'))
+endif

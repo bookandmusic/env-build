@@ -1,0 +1,16 @@
+# 镜像默认配置。用户版本清单保存在 ~/.config/mise/config.toml，
+# 项目版本清单保存在项目目录的 mise.toml。
+[settings]
+experimental = false
+# Java 的版本目录来自 mise-java.jdx.dev，当前没有国内镜像。
+fetch_remote_versions_timeout = "120s"
+
+# 工具链下载层：Go 运行时从国内镜像下载。
+[settings.go]
+download_mirror = "https://mirrors.ustc.edu.cn/golang"
+
+# 工具链下载层：按顺序匹配，先命中先生效。
+[settings.url_replacements]
+"https://github.com/astral-sh/python-build-standalone/releases/download/" = "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/"
+"regex:^https://github\\.com/adoptium/temurin(\\d+)-binaries/releases/download/[^/]+/(.+)$" = "https://mirrors.tuna.tsinghua.edu.cn/Adoptium/$1/jdk/x64/linux/$2"
+"https://github.com/" = "https://fastgit.cc/https://github.com/"

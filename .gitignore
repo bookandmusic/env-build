@@ -14,3 +14,8 @@
 
 # 编辑器产物
 .zcodeignore
+
+# Compose 本机部署资料与项目工作区
+/authorized_keys
+/workspace/
+/compose.override.yaml

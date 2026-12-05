@@ -3,7 +3,11 @@
 .gitignore
 .dockerignore
 *.md
-*.tar
-*.gz
-*.part*
-test/
+docs
+.env
+.zshrc.local
+**/.ssh
+**/.ssh/**
+authorized_keys
+workspace
+compose.override.yaml

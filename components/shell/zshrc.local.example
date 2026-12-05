@@ -1,0 +1,6 @@
+# 复制为 ~/.zshrc.local 后按需填写。
+# 凭据、代理、别名和个人路径只放在这个文件中。
+
+# export EDITOR=vim
+# export PATH="$HOME/.local/bin:$PATH"
+# alias ll='ls -alF'

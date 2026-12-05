@@ -1,0 +1,19 @@
+# 容器允许 ubuntu 使用公钥或密码登录。
+Port 22
+PermitRootLogin no
+AllowUsers ubuntu
+PubkeyAuthentication yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+# 不设置 AuthenticationMethods，密码或公钥任一方式通过即可登录。
+AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2
+StrictModes yes
+UsePAM yes
+
+# Host Key 放在独立的 root 管理卷，跨容器重建保持服务端身份。
+HostKey /var/lib/ssh-host-keys/ssh_host_ed25519_key
+
+X11Forwarding no
+PermitUserEnvironment no
+PrintMotd no

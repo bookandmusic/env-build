@@ -1,0 +1,36 @@
+x-user-home: &user-home /home/ubuntu
+x-workspace: &workspace /home/ubuntu/projects
+
+services:
+  dev:
+    platform: linux/amd64
+    build:
+      context: .
+    image: ${DEV_CONTAINER_IMAGE:-dev-container:latest}
+    hostname: dev-container
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${DEV_SSH_BIND:-127.0.0.1}:${DEV_SSH_PORT:-2222}:22"
+    volumes:
+      - type: volume
+        source: dev-home
+        target: *user-home
+      - type: volume
+        source: ssh-host-keys
+        target: /var/lib/ssh-host-keys
+      - type: bind
+        source: ${DEV_WORKSPACE:-./workspace}
+        target: *workspace
+        bind:
+          create_host_path: false
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      LANG: ${DEV_LANG:-zh_CN.UTF-8}
+      LC_ALL: ${DEV_LC_ALL:-zh_CN.UTF-8}
+      DEV_PASSWORD: ${DEV_PASSWORD:?请设置 DEV_PASSWORD}
+    working_dir: *user-home
+
+volumes:
+  dev-home:
+  ssh-host-keys:
