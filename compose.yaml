@@ -38,6 +38,7 @@ services:
       - NET_RAW
     security_opt:
       - seccomp=unconfined
+      - apparmor=unconfined
     devices:
       - /dev/net/tun:/dev/net/tun
     working_dir: *user-home

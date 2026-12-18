@@ -47,6 +47,7 @@ sysctl -n user.max_user_namespaces 2>/dev/null || true
 cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || true
 getenforce 2>/dev/null || true
 sestatus 2>/dev/null | head -20 || true
+cat /sys/module/apparmor/parameters/enabled 2>/dev/null || true
 test -c /dev/net/tun && echo tun-ok || echo tun-missing
 ss -lntp | grep -E ':(2222)\b' || true
 docker info --format 'root={{.DockerRootDir}} driver={{.Driver}}'
@@ -61,6 +62,7 @@ test -r /dev/kmsg >/dev/null 2>&1 || true
 - **非 amd64**：镜像只构建 `linux/amd64`，停止并告知用户。
 - **用户命名空间**：`user.max_user_namespaces` 为 `0` 或过小时，嵌套沙箱（`bubblewrap`）会失败。需要时提高到至少 `15000`（已更大则不要降低），并持久化。旧内核对 `unprivileged_userns_clone` 也需为 `1`。
 - **SELinux**：`Enforcing` 时 bind mount 目录必须有 `container_file_t` 标签，否则容器内会 `Permission denied`。
+- **AppArmor**：宿主机启用 AppArmor（`/sys/module/apparmor/parameters/enabled` 为 `Y`）时，`docker-default` profile 会拒绝 `bwrap` 的挂载，表现为 `bwrap: Failed to make / slave: Permission denied`。模板已包含 `apparmor=unconfined`；使用本地 override 或 `.env` 时需保留该项，不要改用 `privileged` 或 `SYS_ADMIN`。
 - **端口**：`DEV_SSH_PORT` 冲突时换端口，不要停止宿主机已有服务。
 - **`/dev/net/tun`**：缺失时先尝试 `modprobe tun`；仍无法提供时说明该设备不是本部署必需品，可去掉本地 override 中的 `devices`（仓库模板保留它用于可选网络工具）。
 - **Docker 网段**：检查宿主机路由与已有 Docker bridge；若 Docker 默认网段与业务网冲突，先和用户确认再调整 daemon 配置，不要擅自重启生产 Docker。
@@ -163,7 +165,7 @@ docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.S
 docker inspect --format 'Privileged={{.HostConfig.Privileged}} CapAdd={{.HostConfig.CapAdd}} SecOpt={{.HostConfig.SecurityOpt}}' "$CID"
 ```
 
-预期：`running healthy`、`Privileged=false`、`CapAdd=[NET_ADMIN NET_RAW]`、`SecOpt=[seccomp=unconfined]`；未挂载 `docker.sock`。
+预期：`running healthy`、`Privileged=false`、`CapAdd=[NET_ADMIN NET_RAW]`、`SecOpt=[seccomp=unconfined apparmor=unconfined]`；未挂载 `docker.sock`。
 
 通过 SSH 登录后验证工具和嵌套沙箱（`bubblewrap`、`socat` 应存在，`sudo` 应免密）：
 
@@ -239,6 +241,7 @@ cp -a compose.yaml .env /path/to/backup/
 | `bind source path does not exist` | 按第 4 节创建三个目录，或修正 `.env` 路径 |
 | `Permission denied` 打开挂载目录 | 检查 SELinux 标签 `container_file_t`；检查 Home 所有者是否 UID 1000、Home 是否组/其他可写 |
 | `bwrap` 创建 user namespace 失败 | 提高宿主机 `user.max_user_namespaces`，确认 Docker 使用 `seccomp=unconfined`，不要加 `privileged` |
+| `bwrap: Failed to make / slave: Permission denied` | 宿主机 AppArmor 的 `docker-default` profile 拒绝挂载；确认 compose 的 `security_opt` 含 `apparmor=unconfined`，不要用 `privileged` |
 | `Can't mount proc on /newroot/proc` | 旧内核限制；使用 `--ro-bind-try /proc /proc` 验证，并给 Claude 设 `enableWeakerNestedSandbox` |
 | `cannot open /proc/sys/user/max_user_namespaces: Read-only file system` | 通常是旧版 `bubblewrap` 的 `--disable-userns` 触发；不要使用该参数，更新镜像内 `bubblewrap` |
 | `port is already allocated` | 修改 `DEV_SSH_PORT` 后 `docker compose up -d` |

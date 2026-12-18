@@ -81,8 +81,11 @@ sudo restorecon -Rv /srv/dev-container
 `compose.yaml` 不启用 `privileged`，不挂载宿主机的 `/var/run/docker.sock` 或用户 Home；为容器内嵌套沙箱和可选网络工具保留：
 
 - `seccomp=unconfined`
+- `apparmor=unconfined`
 - `cap_add: [NET_ADMIN, NET_RAW]`
 - `/dev/net/tun` 设备
+
+宿主机启用 AppArmor 时，默认的 `docker-default` profile 会阻止 `bubblewrap` 挂载，因此 `security_opt` 同时设置 `apparmor=unconfined`。
 
 宿主机需要允许非特权用户命名空间（旧内核或默认值过小时）：
 

@@ -33,7 +33,7 @@
 - 用户字体与字体缓存放持久化 Home；`fontconfig` 是系统字体发现依赖，保留在 Dockerfile。
 - `compose.yaml` 默认只拉取远程镜像，不包含 `build:`；本地二次构建不作为常规部署路径。
 - `compose.yaml` 的三个持久化挂载使用 `DEV_HOME_DIR`、`DEV_WORKSPACE`、`DEV_SSH_HOST_KEYS_DIR` 环境变量和 `create_host_path: false`，默认目录不提交。
-- `compose.yaml` 保留 `seccomp=unconfined`、`cap_add: [NET_ADMIN, NET_RAW]`、`/dev/net/tun`，不启用 `privileged`，不挂载 `docker.sock` 或宿主机 Home。
+- `compose.yaml` 保留 `seccomp=unconfined`、`apparmor=unconfined`、`cap_add: [NET_ADMIN, NET_RAW]`、`/dev/net/tun`，不启用 `privileged`，不挂载 `docker.sock` 或宿主机 Home。
 - `compose.yaml` 通过 `DEV_T3_BIND`、`DEV_T3_PORT` 对外映射容器 `3773`（T3 Code 可选端口），默认只绑定 `127.0.0.1`；容器内 T3 服务监听 `0.0.0.0:3773` 时映射才可达。
 - skill 只放在仓库中，不写入镜像；不得包含目标机 IP、密码、个人路径等部署私有信息。修改 Compose 环境变量或挂载路径时同步更新 skill 与 README。
 - skill 中旧内核兼容使用 `enableWeakerNestedSandbox` / `--ro-bind-try /proc /proc`，不得通过 `SYS_ADMIN`、`privileged` 或 `--disable-userns` 绕过。
