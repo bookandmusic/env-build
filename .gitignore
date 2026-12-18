@@ -18,4 +18,5 @@
 # Compose 本机部署资料与项目工作区
 /authorized_keys
 /workspace/
+/data/
 /compose.override.yaml

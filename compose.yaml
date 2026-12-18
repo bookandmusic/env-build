@@ -4,21 +4,23 @@ x-workspace: &workspace /home/ubuntu/projects
 services:
   dev:
     platform: linux/amd64
-    build:
-      context: .
-    image: ${DEV_CONTAINER_IMAGE:-dev-container:latest}
+    image: ${DEV_CONTAINER_IMAGE:-ghcr.io/bookandmusic/dev-container:latest}
     hostname: dev-container
     init: true
     restart: unless-stopped
     ports:
       - "${DEV_SSH_BIND:-127.0.0.1}:${DEV_SSH_PORT:-2222}:22"
     volumes:
-      - type: volume
-        source: dev-home
+      - type: bind
+        source: ${DEV_HOME_DIR:-./data/home}
         target: *user-home
-      - type: volume
-        source: ssh-host-keys
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DEV_SSH_HOST_KEYS_DIR:-./data/ssh-host-keys}
         target: /var/lib/ssh-host-keys
+        bind:
+          create_host_path: false
       - type: bind
         source: ${DEV_WORKSPACE:-./workspace}
         target: *workspace
@@ -29,8 +31,12 @@ services:
       LANG: ${DEV_LANG:-zh_CN.UTF-8}
       LC_ALL: ${DEV_LC_ALL:-zh_CN.UTF-8}
       DEV_PASSWORD: ${DEV_PASSWORD:?请设置 DEV_PASSWORD}
+    # 嵌套沙箱与可选网络工具所需的运行期能力；不启用 privileged，不挂载 docker.sock。
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    security_opt:
+      - seccomp=unconfined
+    devices:
+      - /dev/net/tun:/dev/net/tun
     working_dir: *user-home
-
-volumes:
-  dev-home:
-  ssh-host-keys:

@@ -42,6 +42,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 SHELL ["/bin/bash", "-c"]
 
 # 系统软件包只在这里维护。字体基础设施保留；语言运行时、Android SDK、AI CLI 等不进入镜像。
+# bubblewrap 与 socat 只作为容器内 AI CLI 嵌套沙箱的系统依赖（bubblewrap 文件系统/命名空间隔离，socat 网络桥接），不预装 AI CLI。
 RUN set -euxo pipefail; \
     [ "$(dpkg --print-architecture)" = amd64 ] || { echo "env-build 仅支持 amd64" >&2; exit 1; }; \
     if [ -n "${APT_MIRROR}" ]; then \
@@ -67,6 +68,7 @@ RUN set -euxo pipefail; \
         tar unzip zip xz-utils zstd rsync \
         file less tree ripgrep fd-find fzf \
         procps psmisc lsof strace tmux htop \
+        bubblewrap socat \
         jq vim nano; \
     ln -sfn "$(command -v fdfind)" /usr/local/bin/fd; \
     locale-gen zh_CN.UTF-8 en_US.UTF-8; \

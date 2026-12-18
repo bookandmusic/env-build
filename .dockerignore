@@ -10,4 +10,9 @@ docs
 **/.ssh/**
 authorized_keys
 workspace
+data
 compose.override.yaml
+.agents
+.claude
+.codex
+.opencode

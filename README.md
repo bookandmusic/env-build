@@ -2,9 +2,9 @@
 
 Ubuntu 24.04 amd64 基础开发镜像：系统工具、字体基础设施、mise、Oh My Zsh、Vim 默认配置和 SSH。
 
-镜像名为 `dev-container`；本地构建产物是 `dev-container:latest`，CI 发布到 `ghcr.io/<owner>/dev-container`。
+镜像名为 `dev-container`；CI 发布到 `ghcr.io/bookandmusic/dev-container`。`compose.yaml` 默认直接拉取远程镜像，不需要本地构建。
 
-镜像不预装 Node.js、Python、Go、Java、Rust、Android SDK、Chrome、Docker CLI 或 AI CLI。语言运行时通过 mise 安装到持久化 Home；AI CLI 由用户自行选择安装。`fontconfig` 作为系统字体发现依赖保留在镜像，用户字体放在 `~/.local/share/fonts`。
+镜像不预装 Node.js、Python、Go、Java、Rust、Android SDK、Chrome、Docker CLI 或 AI CLI。语言运行时通过 mise 安装到持久化 Home；AI CLI 由用户自行选择安装。镜像只额外提供 `bubblewrap` 和 `socat`，作为容器内 AI CLI 嵌套沙箱的系统依赖。`fontconfig` 作为系统字体发现依赖保留在镜像，用户字体放在 `~/.local/share/fonts`。
 
 ## 结构
 
@@ -14,22 +14,107 @@ components/mise/          mise 本体、配置、环境变量、Cargo 镜像
 components/shell/         Oh My Zsh、zsh 插件、starship 与系统级 zsh 配置
 components/vim/           amix/vimrc 与系统级 Vim 配置
 components/ssh/           sshd 配置与启动入口
-compose.yaml              Home、Workspace、Host Key 挂载与运行期密码
+compose.yaml              拉取远程镜像的 Compose 模板
+.agents/skills/           AI 部署 skill（不进入镜像）
+.claude/ .codex/ .opencode/  skill 兼容发现符号链接
 ```
 
 ## 使用
 
+`compose.yaml` 的三个持久化目录都使用 bind mount，且 `create_host_path: false`，必须先创建目录：
+
 ```bash
-mkdir -p workspace
-DEV_PASSWORD='change-me' docker compose up -d --build
+sudo install -d -o 1000 -g 1000 -m 0700 /srv/dev-container/home
+sudo install -d -o 1000 -g 1000 -m 0755 /srv/dev-container/workspace
+sudo install -d -o 0 -g 0 -m 0700 /srv/dev-container/ssh-host-keys
+```
+
+在仓库目录创建 `.env`（权限 `600`，不要提交）：
+
+```dotenv
+DEV_PASSWORD=change-me
+DEV_CONTAINER_IMAGE=ghcr.io/bookandmusic/dev-container:latest
+DEV_SSH_BIND=127.0.0.1
+DEV_SSH_PORT=2222
+DEV_HOME_DIR=/srv/dev-container/home
+DEV_WORKSPACE=/srv/dev-container/workspace
+DEV_SSH_HOST_KEYS_DIR=/srv/dev-container/ssh-host-keys
+```
+
+国内网络如无法稳定直连 GHCR，改用加速镜像源：
+
+```dotenv
+DEV_CONTAINER_IMAGE=ghcr.dockerproxy.net/bookandmusic/dev-container:latest
+```
+
+启动与升级：
+
+```bash
+docker compose config
+docker compose pull
+docker compose up -d
+docker compose ps
 ssh -p 2222 ubuntu@127.0.0.1
 ```
 
-默认只绑定 `127.0.0.1:2222`。需要局域网访问时设置 `DEV_SSH_BIND=0.0.0.0`，并限制宿主机防火墙。`ubuntu` 固定为 `1000:1000`，加入 `sudo` 组，默认工作目录是 `/home/ubuntu`，Home 使用持久化 Volume。项目目录通过 `DEV_WORKSPACE` 指定，默认 `./workspace`，挂载到 `/home/ubuntu/projects`；镜像内默认 `/home/ubuntu/projects` 归 `ubuntu` 所有，但挂载后以宿主机目录为准。该目录必须预先存在，Compose 不会创建它，也不会修改宿主机目录的属主或权限。宿主机需要允许 UID 1000 写入。
+默认只绑定 `127.0.0.1:2222`。需要局域网访问时设置 `DEV_SSH_BIND=0.0.0.0`，并在宿主机防火墙上限制来源。升级远程镜像时先 `docker compose pull` 再 `docker compose up -d`；升级前保留旧镜像与数据目录，验证不通过可回退。
+
+`ubuntu` 固定为 `1000:1000`，加入 `sudo` 组，默认工作目录是 `/home/ubuntu`。`DEV_HOME_DIR` 挂载到 `/home/ubuntu`，`DEV_WORKSPACE` 挂载到 `/home/ubuntu/projects`，`DEV_SSH_HOST_KEYS_DIR` 挂载到 `/var/lib/ssh-host-keys`。Home 目录必须归 UID/GID `1000:1000` 所有且组和其他用户不可写，否则 sshd 会拒绝登录；工作区需要允许 UID `1000` 写入，容器不会修改已挂载工作区的属主或权限。
+
+SELinux 为 `Enforcing` 的宿主机需要给这三个目录打 `container_file_t` 标签（持久化规则示例）：
+
+```bash
+sudo semanage fcontext -a -t container_file_t "/srv/dev-container(/.*)?"
+sudo restorecon -Rv /srv/dev-container
+```
 
 `DEV_PASSWORD` 必须显式设置，每次启动和重建都会重新写入该密码。密码登录和公钥登录同时启用。公钥统一放在持久化 Home 的 `~/.ssh/authorized_keys`，不再使用额外的 secrets 挂载；重建容器不会丢失该文件。
 
 如果 Home 中存在 `~/.pm2/dump.pm2`，且用户已自行安装 PM2，容器启动时会自动执行 `pm2 resurrect`。PM2 不进入镜像；`pm2 startup` 生成的宿主机 init 脚本不适用于容器。
+
+## 沙箱与 AI CLI
+
+`compose.yaml` 不启用 `privileged`，不挂载宿主机的 `/var/run/docker.sock` 或用户 Home；为容器内嵌套沙箱和可选网络工具保留：
+
+- `seccomp=unconfined`
+- `cap_add: [NET_ADMIN, NET_RAW]`
+- `/dev/net/tun` 设备
+
+宿主机需要允许非特权用户命名空间（旧内核或默认值过小时）：
+
+```bash
+echo 'user.max_user_namespaces = 15000' | sudo tee /etc/sysctl.d/99-dev-container.conf
+sudo sysctl --system
+```
+
+Node、Codex CLI、Claude Code 等按需在容器内的持久化 Home 安装，不进入镜像。例如：
+
+```bash
+mise use -g node@lts
+npm config set prefix "$HOME/.local"
+npm install -g @openai/codex @anthropic-ai/claude-code
+grep -q '\.local/bin' "$HOME/.zshrc.local" 2>/dev/null || \
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.zshrc.local"
+```
+
+Claude Code 的 Bash 沙箱需要 `bubblewrap` 和 `socat`。在旧内核（例如 CentOS 7 / 3.10）或容器内无法挂载全新 `/proc` 时，在 `~/.claude/settings.json` 启用兼容选项：
+
+```json
+{
+  "sandbox": {
+    "enabled": true,
+    "enableWeakerNestedSandbox": true
+  }
+}
+```
+
+该选项会复用容器现有 `/proc`，降低内层隔离；仅在内核无法挂载新 `/proc` 时使用。不需要也不应通过添加 `SYS_ADMIN` 或 `privileged` 解决。
+
+## AI Skill
+
+仓库提供 `.agents/skills/build-dev-container/SKILL.md`，指导 AI 探测宿主机、选择镜像源、生成 `.env`、准备持久化目录、处理 SELinux / 旧内核 / 端口冲突、启动并验证、升级与回滚。`.claude/skills`、`.codex/skills`、`.opencode/skills` 下保留相对符号链接，便于不同 Agent 从仓库自动发现。
+
+skill 只随仓库维护，不写入镜像；其中不包含目标机 IP、密码或个人路径。
 
 ## Shell 与 Vim 默认配置
 
@@ -59,6 +144,6 @@ mise ls
 
 ## 镜像源
 
-本地构建默认使用清华 Ubuntu APT、fastgit 的 mise/starship/amix 发布包、Gitee 的 Oh My Zsh 和 fastgit 的 zsh 插件。运行时下载和语言包仓库默认使用 npmmirror、清华 PyPI、goproxy.cn、rsproxy 和腾讯 AndroidSDK 镜像。
+本地手工构建（仅维护者调试用，非常规部署路径）默认使用清华 Ubuntu APT、fastgit 的 mise/starship/amix 发布包、Gitee 的 Oh My Zsh 和 fastgit 的 zsh 插件。运行时下载和语言包仓库默认使用 npmmirror、清华 PyPI、goproxy.cn、rsproxy 和腾讯 AndroidSDK 镜像。
 
 GitHub Actions 通过构建参数切回 Ubuntu、GitHub、Oh My Zsh 和 zsh 插件的官方源。Compose 的 `environment` 可以覆盖镜像内的默认镜像变量。
