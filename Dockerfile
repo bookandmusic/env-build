@@ -62,6 +62,11 @@ RUN set -euxo pipefail; \
         iproute2 iputils-ping dnsutils \
         build-essential cmake ninja-build pkg-config autoconf automake libtool gdb patchelf \
         libatomic1 fontconfig \
+        libnspr4 libnss3 libdbus-1-3 libgbm1 libdrm2 libasound2t64 libcups2t64 libvulkan1 fonts-liberation \
+        libx11-6 libxext6 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxi6 libxrender1 \
+        libxcb1 libxcb-render0 libxcb-shm0 libxau6 libxdmcp6 \
+        libcairo2 libpango-1.0-0 libharfbuzz0b libfribidi0 libthai0 libdatrie1 libgraphite2-3 libpixman-1-0 \
+        libavahi-client3 libavahi-common3 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libxkbcommon0 \
         git \
         openssh-server openssh-client sudo \
         bash zsh locales tzdata \
