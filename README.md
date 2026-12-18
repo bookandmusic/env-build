@@ -36,6 +36,8 @@ DEV_PASSWORD=change-me
 DEV_CONTAINER_IMAGE=ghcr.io/bookandmusic/dev-container:latest
 DEV_SSH_BIND=127.0.0.1
 DEV_SSH_PORT=2222
+DEV_T3_BIND=127.0.0.1
+DEV_T3_PORT=3773
 DEV_HOME_DIR=/srv/dev-container/home
 DEV_WORKSPACE=/srv/dev-container/workspace
 DEV_SSH_HOST_KEYS_DIR=/srv/dev-container/ssh-host-keys
@@ -57,7 +59,9 @@ docker compose ps
 ssh -p 2222 ubuntu@127.0.0.1
 ```
 
-默认只绑定 `127.0.0.1:2222`。需要局域网访问时设置 `DEV_SSH_BIND=0.0.0.0`，并在宿主机防火墙上限制来源。升级远程镜像时先 `docker compose pull` 再 `docker compose up -d`；升级前保留旧镜像与数据目录，验证不通过可回退。
+默认只绑定 `127.0.0.1:2222` 和 `127.0.0.1:3773`。需要局域网访问时设置 `DEV_SSH_BIND` / `DEV_T3_BIND`（例如 `0.0.0.0` 或指定网卡 IP），并在宿主机防火墙上限制来源。升级远程镜像时先 `docker compose pull` 再 `docker compose up -d`；升级前保留旧镜像与数据目录，验证不通过可回退。
+
+T3 Code 是可选运行期工具，不在镜像内。在容器内用 mise 从 GitHub release 安装 `github:pingdotgg/t3code`，通过 PM2 启动 `t3 serve --host 0.0.0.0 --port 3773` 并 `pm2 save`，容器入口脚本会在重启后恢复 PM2 进程；宿主机通过 `DEV_T3_BIND:DEV_T3_PORT` 映射访问。
 
 `ubuntu` 固定为 `1000:1000`，加入 `sudo` 组并配置免密 sudo（`/etc/sudoers.d/90-ubuntu`），默认工作目录是 `/home/ubuntu`。`DEV_HOME_DIR` 挂载到 `/home/ubuntu`，`DEV_WORKSPACE` 挂载到 `/home/ubuntu/projects`，`DEV_SSH_HOST_KEYS_DIR` 挂载到 `/var/lib/ssh-host-keys`。Home 目录必须归 UID/GID `1000:1000` 所有且组和其他用户不可写，否则 sshd 会拒绝登录；工作区需要允许 UID `1000` 写入，容器不会修改已挂载工作区的属主或权限。
 

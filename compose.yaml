@@ -10,6 +10,7 @@ services:
     restart: unless-stopped
     ports:
       - "${DEV_SSH_BIND:-127.0.0.1}:${DEV_SSH_PORT:-2222}:22"
+      - "${DEV_T3_BIND:-127.0.0.1}:${DEV_T3_PORT:-3773}:3773"
     volumes:
       - type: bind
         source: ${DEV_HOME_DIR:-./data/home}

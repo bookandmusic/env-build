@@ -25,6 +25,8 @@ description: Deploy or upgrade a development container from the published env-bu
 | `DEV_PASSWORD` | 必填，无默认值 | `ubuntu` 用户密码，每次启动都会重置 |
 | `DEV_SSH_BIND` | `127.0.0.1` | SSH 绑定地址；仅在防火墙限制下才改为 `0.0.0.0` 或指定网卡 IP |
 | `DEV_SSH_PORT` | `2222` | 宿主机 SSH 端口 |
+| `DEV_T3_BIND` | `127.0.0.1` | T3 Code Web 端口宿主机绑定地址；容器内 `t3 serve` 需要监听 `0.0.0.0:3773` |
+| `DEV_T3_PORT` | `3773` | 宿主机 T3 Code Web 端口，映射到容器 `3773` |
 | `DEV_HOME_DIR` | `./data/home` | 宿主机持久化 Home 目录，挂载到 `/home/ubuntu` |
 | `DEV_WORKSPACE` | `./workspace` | 宿主机工作区目录，挂载到 `/home/ubuntu/projects` |
 | `DEV_SSH_HOST_KEYS_DIR` | `./data/ssh-host-keys` | 持久化 SSH Host Key 目录，挂载到 `/var/lib/ssh-host-keys` |
