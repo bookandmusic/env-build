@@ -78,6 +78,9 @@ RUN set -euxo pipefail; \
     [ "$(id -u "$USER_NAME")" = 1000 ]; \
     [ "$(id -g "$USER_NAME")" = 1000 ]; \
     usermod --shell /bin/zsh --append --groups sudo "$USER_NAME"; \
+    echo "$USER_NAME ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/90-$USER_NAME"; \
+    chmod 0440 "/etc/sudoers.d/90-$USER_NAME"; \
+    visudo -cf "/etc/sudoers.d/90-$USER_NAME"; \
     install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 "$WORKSPACE"
 
 COPY components/ /tmp/components/

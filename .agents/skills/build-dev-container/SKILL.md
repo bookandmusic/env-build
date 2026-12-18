@@ -163,10 +163,11 @@ docker inspect --format 'Privileged={{.HostConfig.Privileged}} CapAdd={{.HostCon
 
 预期：`running healthy`、`Privileged=false`、`CapAdd=[NET_ADMIN NET_RAW]`、`SecOpt=[seccomp=unconfined]`；未挂载 `docker.sock`。
 
-通过 SSH 登录后验证工具和嵌套沙箱（`bubblewrap`、`socat` 应存在）：
+通过 SSH 登录后验证工具和嵌套沙箱（`bubblewrap`、`socat` 应存在，`sudo` 应免密）：
 
 ```bash
 command -v bwrap socat
+sudo -n true && echo sudo-nopasswd-ok
 bwrap --new-session --die-with-parent --unshare-user --unshare-pid --unshare-ipc --unshare-net \
   --ro-bind / / --ro-bind-try /proc /proc --dev /dev true && echo bwrap-ok
 ```

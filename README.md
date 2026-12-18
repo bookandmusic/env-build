@@ -59,7 +59,7 @@ ssh -p 2222 ubuntu@127.0.0.1
 
 默认只绑定 `127.0.0.1:2222`。需要局域网访问时设置 `DEV_SSH_BIND=0.0.0.0`，并在宿主机防火墙上限制来源。升级远程镜像时先 `docker compose pull` 再 `docker compose up -d`；升级前保留旧镜像与数据目录，验证不通过可回退。
 
-`ubuntu` 固定为 `1000:1000`，加入 `sudo` 组，默认工作目录是 `/home/ubuntu`。`DEV_HOME_DIR` 挂载到 `/home/ubuntu`，`DEV_WORKSPACE` 挂载到 `/home/ubuntu/projects`，`DEV_SSH_HOST_KEYS_DIR` 挂载到 `/var/lib/ssh-host-keys`。Home 目录必须归 UID/GID `1000:1000` 所有且组和其他用户不可写，否则 sshd 会拒绝登录；工作区需要允许 UID `1000` 写入，容器不会修改已挂载工作区的属主或权限。
+`ubuntu` 固定为 `1000:1000`，加入 `sudo` 组并配置免密 sudo（`/etc/sudoers.d/90-ubuntu`），默认工作目录是 `/home/ubuntu`。`DEV_HOME_DIR` 挂载到 `/home/ubuntu`，`DEV_WORKSPACE` 挂载到 `/home/ubuntu/projects`，`DEV_SSH_HOST_KEYS_DIR` 挂载到 `/var/lib/ssh-host-keys`。Home 目录必须归 UID/GID `1000:1000` 所有且组和其他用户不可写，否则 sshd 会拒绝登录；工作区需要允许 UID `1000` 写入，容器不会修改已挂载工作区的属主或权限。
 
 SELinux 为 `Enforcing` 的宿主机需要给这三个目录打 `container_file_t` 标签（持久化规则示例）：
 

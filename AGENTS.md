@@ -2,7 +2,7 @@
 
 ## 边界
 
-镜像只提供 Ubuntu 基础系统、字体基础设施（`fontconfig`）、编译链、SSH、mise、Oh My Zsh 及固定插件、starship、amix/vimrc，以及 AI CLI 嵌套沙箱所需的系统依赖 `bubblewrap`、`socat`。固定使用基础镜像自带的 `ubuntu` 用户：UID/GID `1000:1000`，Home `/home/ubuntu`，默认 Zsh，并加入 `sudo` 组。语言运行时、Android SDK、Chrome、Docker CLI、AI CLI 和项目依赖都不进入镜像，由用户按需安装。
+镜像只提供 Ubuntu 基础系统、字体基础设施（`fontconfig`）、编译链、SSH、mise、Oh My Zsh 及固定插件、starship、amix/vimrc，以及 AI CLI 嵌套沙箱所需的系统依赖 `bubblewrap`、`socat`。固定使用基础镜像自带的 `ubuntu` 用户：UID/GID `1000:1000`，Home `/home/ubuntu`，默认 Zsh，加入 `sudo` 组并配置免密 sudo（`/etc/sudoers.d/90-ubuntu`）。语言运行时、Android SDK、Chrome、Docker CLI、AI CLI 和项目依赖都不进入镜像，由用户按需安装。
 
 ## 结构
 
@@ -24,6 +24,7 @@
 - 必须禁用 Ubuntu `zsh/newuser` 向导；不得用创建 `~/.zshrc` 的方式绕过。
 - Vim 默认配置必须放 `/etc/vim/vimrc.local`，amix/vimrc 安装到 `/opt/vim_runtime`；个人覆盖层是 `~/.vimrc.local`。
 - `DEV_PASSWORD` 必须由运行环境显式提供；入口脚本每次启动重置密码，不提供默认密码。
+- `ubuntu` 的免密 sudo 必须放在 `/etc/sudoers.d/90-ubuntu`，由 Dockerfile 创建并用 `visudo -cf` 校验；不得写到 Home 或依赖容器运行期临时修改。
 - SSH 同时允许密码和公钥登录；公钥只从持久化 Home 的 `~/.ssh/authorized_keys` 读取，不提供额外的 secrets 挂载。
 - Home 中存在 `~/.pm2/dump.pm2` 且用户已安装 PM2 时，启动流程执行 `pm2 resurrect`；PM2 不进入镜像。
 - 镜像构建时创建 `/home/ubuntu/projects` 并归 `ubuntu` 所有；运行期不修改已挂载 `/home/ubuntu/projects` 的属主或权限，宿主机需允许 UID 1000 写入。
